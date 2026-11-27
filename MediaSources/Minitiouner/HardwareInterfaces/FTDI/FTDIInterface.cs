@@ -471,6 +471,36 @@ namespace opentuner
             return err;
         }
 
+        // Write a raw payload to a 7-bit I2C address (for example, SSD1306 0x3C).
+        // This first implementation reuses the proven byte/ACK primitives. It is
+        // deliberately kept separate from tuner register writes; a batched MPSSE
+        // transfer can replace the internals once hardware timing is measured.
+        public override byte i2c_write(byte address, byte[] data)
+        {
+            if (data == null || data.Length == 0)
+                return 0;
+
+            byte err = 0;
+            int attempt = 0;
+
+            do
+            {
+                err = ftdi_i2c_set_start();
+                if (err == 0)
+                    err = ftdi_i2c_send_byte_check_ack((byte)(address << 1));
+
+                for (int i = 0; i < data.Length && err == 0; i++)
+                    err = ftdi_i2c_send_byte_check_ack(data[i]);
+
+                err |= ftdi_i2c_set_stop();
+                err |= ftdi_i2c_output();
+                attempt++;
+            }
+            while (err != 0 && attempt < 3);
+
+            return err;
+        }
+
         public override byte nim_write_reg8(byte addr, byte reg, byte val)
         {
             byte err = 0;
