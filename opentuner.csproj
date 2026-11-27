@@ -380,6 +380,7 @@
     </Compile>
     <Compile Include="lookups.cs" />
     <Compile Include="MediaSources\Minitiouner\HardwareInterfaces\MTHardwareInterface.cs" />
+    <Compile Include="MediaSources\Minitiouner\HardwareInterfaces\SSD1306Display.cs" />
     <Compile Include="Utilities\CustomGroupBox.cs">
       <SubType>Component</SubType>
     </Compile>
