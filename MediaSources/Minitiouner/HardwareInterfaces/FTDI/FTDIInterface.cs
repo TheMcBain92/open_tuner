@@ -480,25 +480,72 @@ namespace opentuner
             if (data == null || data.Length == 0)
                 return 0;
 
-            byte err = 0;
-            int attempt = 0;
+            // Keep each MPSSE transaction comfortably below the 500-byte command
+            // buffer and the FTDI USB packet size. Each byte is clocked out and
+            // its ACK bit is queued for collection at the end of the transaction.
+            const int MaxPayloadBytesPerTransfer = 20;
+            int offset = 0;
 
-            do
+            while (offset < data.Length)
             {
-                err = ftdi_i2c_set_start();
-                if (err == 0)
-                    err = ftdi_i2c_send_byte_check_ack((byte)(address << 1));
+                int count = Math.Min(MaxPayloadBytesPerTransfer, data.Length - offset);
+                byte err = 1;
 
-                for (int i = 0; i < data.Length && err == 0; i++)
-                    err = ftdi_i2c_send_byte_check_ack(data[i]);
+                for (int attempt = 0; attempt < 3 && err != 0; attempt++)
+                {
+                    NumBytesToSend = 0;
+                    ftdi_i2c_set_start();
 
-                err |= ftdi_i2c_set_stop();
-                err |= ftdi_i2c_output();
-                attempt++;
+                    for (int i = -1; i < count; i++)
+                    {
+                        byte value = i < 0 ? (byte)(address << 1) : data[offset + i];
+
+                        MPSSEbuffer[NumBytesToSend++] = 0x80;
+                        MPSSEbuffer[NumBytesToSend++] = (byte)(0x00 | ftdi_gpio_lowbyte_value);
+                        MPSSEbuffer[NumBytesToSend++] = 0xF3;
+
+                        MPSSEbuffer[NumBytesToSend++] = 0x11;
+                        MPSSEbuffer[NumBytesToSend++] = 0x00;
+                        MPSSEbuffer[NumBytesToSend++] = 0x00;
+                        MPSSEbuffer[NumBytesToSend++] = value;
+
+                        MPSSEbuffer[NumBytesToSend++] = 0x80;
+                        MPSSEbuffer[NumBytesToSend++] = (byte)(0x00 | ftdi_gpio_lowbyte_value);
+                        MPSSEbuffer[NumBytesToSend++] = 0xF1;
+
+                        MPSSEbuffer[NumBytesToSend++] = 0x27;
+                        MPSSEbuffer[NumBytesToSend++] = 0x00;
+                    }
+
+                    ftdi_i2c_set_stop();
+                    MPSSEbuffer[NumBytesToSend++] = 0x87;
+
+                    err = Send_Data_i2c(NumBytesToSend);
+                    NumBytesToSend = 0;
+
+                    if (err == 0)
+                        err = Receive_Data_i2c((uint)(count + 1));
+
+                    if (err == 0)
+                    {
+                        for (int i = 0; i < count + 1; i++)
+                        {
+                            if ((InputBuffer2[i] & 0x01) != 0)
+                            {
+                                err = 18;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (err != 0)
+                    return err;
+
+                offset += count;
             }
-            while (err != 0 && attempt < 3);
 
-            return err;
+            return 0;
         }
 
         public override byte nim_write_reg8(byte addr, byte reg, byte val)
