@@ -30,6 +30,9 @@ namespace opentuner.MediaSources.Minitiouner.HardwareInterfaces
         public abstract byte transport_flush(int device);
         public abstract byte transport_read(int device, ref byte[] data, ref uint bytesRead);
 
+        // Write a sequence of bytes to a 7-bit I2C device address.
+        public abstract byte i2c_write(byte address, byte[] data);
+
         public abstract byte nim_read_reg8(byte addr, byte reg, ref byte val);
         public abstract byte nim_write_reg8(byte addr, byte reg, byte val);
         public abstract byte nim_write_reg16(byte addr, ushort reg, byte val);
