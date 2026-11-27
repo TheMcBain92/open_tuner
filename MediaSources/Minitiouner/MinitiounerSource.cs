@@ -19,6 +19,7 @@ namespace opentuner.MediaSources.Minitiouner
     public partial class MinitiounerSource : OTSource
     {
         public MTHardwareInterface hardware_interface;
+        private SSD1306Display oled_display;
         public bool hardware_connected = false;
 
         public int ts_devices = 1;
@@ -427,6 +428,29 @@ namespace opentuner.MediaSources.Minitiouner
             {
                 MessageBox.Show("Error: No Working Hardware Detected");
                 return -1;
+            }
+
+            // Initialise the optional SSD1306 display before the tuner polling
+            // thread starts. A missing or unsupported display must not prevent
+            // the MiniTiouner itself from operating.
+            try
+            {
+                oled_display = new SSD1306Display(hardware_interface);
+                byte oledError = oled_display.Initialize();
+                if (oledError != 0)
+                {
+                    Log.Information("SSD1306 OLED not detected or failed to initialise (I2C error " + oledError.ToString() + ")");
+                    oled_display = null;
+                }
+                else
+                {
+                    Log.Information("SSD1306 OLED initialised at I2C address 0x3C");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Information("SSD1306 OLED initialisation failed: " + ex.Message);
+                oled_display = null;
             }
 
             // build properties
